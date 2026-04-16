@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🤖 AI Memory Chatbot</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="layout">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="logo-container">
+          <div class="logo-icon">🤖</div>
+          <div>
+            <h1>Memory AI</h1>
+            <p>Smart Chatbot</p>
+          </div>
+        </div>
+      </div>
+
+
+      <div class="memory-panel">
+        <div class="memory-header">
+          <span class="memory-icon">🧠</span>
+          <h3>Your Facts</h3>
+        </div>
+        <ul id="factList" class="fact-list"></ul>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="status-badge">
+          <span class="status-dot"></span>
+          <span>Connected</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main chat area -->
+    <main class="chat-area">
+      <header class="chat-header">
+        <div class="header-content">
+          <h2>💬 Chat</h2>
+          <span class="model-badge" id="modelBadge">Loading...</span>
+        </div>
+        <div class="header-actions">
+          <button class="icon-btn" title="Settings">⚙️</button>
+          <button class="icon-btn" title="Help">❓</button>
+        </div>
+        <div class="header-right">
+          <div class="user-top">
+            <label for="userId">👤 Your ID</label>
+            <input id="userId" type="text" value="u1" placeholder="Enter your ID" />
+          </div>
+          <button id="loadMemoryBtn" class="memory-btn">
+            <span class="btn-icon">💾</span>
+            <span>View Memory</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="welcome-area" id="welcomeArea">
+        <div class="welcome-content">
+          <div class="welcome-icon">👋</div>
+          <h2>Welcome to Memory AI</h2>
+          <p>Start a conversation and I'll remember everything about you</p>
+          <div class="feature-list">
+            <div class="feature">🧠 I learn and remember facts</div>
+            <div class="feature">💬 Natural conversations</div>
+            <div class="feature">📝 Your memory persists</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="messages" id="messages"></div>
+
+      <div class="input-bar">
+        <textarea
+          id="msgInput"
+          rows="1"
+          placeholder="Type your message... (Shift+Enter for new line)"
+        ></textarea>
+        <button id="sendBtn" class="send-btn" title="Send message">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M16.6915026,12.4744748 L3.50612381,13.2599618 C3.19218622,13.2599618 3.03521743,13.4170592 3.03521743,13.5741566 L1.15159189,20.0151496 C0.8376543,20.8006365 0.99,21.89 1.77946707,22.52 C2.41,22.99 3.50612381,23.1 4.13399899,22.8429026 L21.714504,14.0454487 C22.6563168,13.5741566 23.1272231,12.6315722 22.9702544,11.6889879 L4.13399899,1.16151496 C3.34915502,0.9 2.40734225,0.9 1.77946707,1.4429026 C0.994623095,2.1 0.837654301,3.0425844 1.15159189,3.98516879 L3.03521743,10.4261618 C3.03521743,10.5832592 3.34915502,10.7403566 3.50612381,10.7403566 L16.6915026,11.5258435 C16.6915026,11.5258435 17.1624089,11.5258435 17.1624089,12.0000092 C17.1624089,12.4744748 16.6915026,12.4744748 16.6915026,12.4744748 Z"/>
+          </svg>
+        </button>
+      </div>
+    </main>
+  </div>
+
+  <!-- Help Modal -->
+  <div class="modal" id="helpModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>❓ How to Use</h3>
+        <button class="modal-close" onclick="document.getElementById('helpModal').classList.remove('show')">✕</button>
+      </div>
+      <div class="modal-body">
+        <h4>Tips for best experience:</h4>
+        <ul>
+          <li>💬 <strong>Share freely:</strong> Tell me about yourself, your interests, preferences</li>
+          <li>🧠 <strong>I remember:</strong> I'll extract and store facts about you</li>
+          <li>📖 <strong>Context:</strong> I use your facts to give personalized responses</li>
+          <li>🔄 <strong>Persistence:</strong> Your memory stays between sessions</li>
+          <li>👤 <strong>Multiple users:</strong> Change User ID to chat as different people</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

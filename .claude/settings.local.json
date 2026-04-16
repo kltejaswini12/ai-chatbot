@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(rm COMPLETE_SOLUTION.md DOCUMENTATION_INDEX.md FINAL_DELIVERY.md FRONTEND_REDESIGN_COMPLETE.md PROJECT_STATUS.md UI_REDESIGN_SUMMARY.md START_HERE.md)",
+      "Bash(rm services/memory-llm/frontend/DESIGN_GUIDE.md services/memory-llm/frontend/UI_IMPROVEMENTS.md services/memory-llm/frontend/BEFORE_AFTER.md services/memory-llm/frontend/QUICK_VISUAL_GUIDE.md)",
+      "Bash(rm -rf services/memory-llm/docs)"
+    ]
+  }
+}

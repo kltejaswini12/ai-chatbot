@@ -1,0 +1,19 @@
+{
+  "nodes": [
+    {
+      "id": "e141a503-5b70-4d21-b77b-7760634b0421",
+      "label": "User name is teju"
+    },
+    {
+      "id": "3a5dcc92-7314-4faf-9f9c-fd1209a30a4e",
+      "label": "The user's name is Teju."
+    }
+  ],
+  "edges": [
+    {
+      "source": "3a5dcc92-7314-4faf-9f9c-fd1209a30a4e",
+      "target": "e141a503-5b70-4d21-b77b-7760634b0421",
+      "label": "related_to"
+    }
+  ]
+}
