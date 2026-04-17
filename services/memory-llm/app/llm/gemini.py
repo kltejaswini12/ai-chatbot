@@ -1,4 +1,5 @@
 import os
+import time
 import logging
 import requests
 from dotenv import load_dotenv
@@ -147,6 +148,31 @@ def _get_error_message(response: requests.Response) -> str:
         return f"HTTP {response.status_code}"
 
 
+def _get_retry_delay(response: requests.Response) -> float:
+    """Parse the retryDelay (e.g. '28s') from a 429 response, defaulting to 60s."""
+    try:
+        details = response.json().get("error", {}).get("details", [])
+        for detail in details:
+            delay = detail.get("retryDelay", "")
+            if delay:
+                return float(delay.rstrip("s"))
+    except Exception:
+        pass
+    return 60.0
+
+
+def _post_with_retry(url: str, payload: dict, max_retries: int = 3, timeout: int = 30) -> requests.Response:
+    """POST with automatic retry on 429, honouring the API's retryDelay."""
+    for attempt in range(max_retries):
+        response = requests.post(url, json=payload, timeout=timeout)
+        if response.status_code != 429:
+            return response
+        delay = _get_retry_delay(response)
+        logger.warning(f"Gemini 429 — retrying in {delay:.0f}s (attempt {attempt + 1}/{max_retries})")
+        time.sleep(delay)
+    return response  # return the last 429 response if all retries exhausted
+
+
 # ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
@@ -179,7 +205,7 @@ def call_gemini(user_message: str, history: list, facts: list) -> str:
     }
 
     try:
-        response = requests.post(url, json=payload, timeout=30)
+        response = _post_with_retry(url, payload)
 
         # If the model doesn't support systemInstruction, fall back silently
         if response.status_code == 400:
@@ -232,7 +258,7 @@ def _call_gemini_inline(url: str, system_text: str, contents: list, gen_config: 
     payload = {"contents": inline_contents, "generationConfig": gen_config}
 
     try:
-        response = requests.post(url, json=payload, timeout=30)
+        response = _post_with_retry(url, payload)
         response.raise_for_status()
         result = response.json()
         text = _parse_response(result)
