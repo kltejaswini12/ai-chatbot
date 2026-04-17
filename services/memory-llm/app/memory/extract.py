@@ -9,66 +9,115 @@ import requests
 logger = logging.getLogger(__name__)
 
 # Import shared constants/helpers from gemini module (avoids duplication)
-from app.llm.gemini import API_KEY, API_ENDPOINT, _get_model_name
+from app.llm.gemini import API_KEY, API_ENDPOINT, _get_model_name, _post_with_retry
 
 
 # ---------------------------------------------------------------------------
-# Fact extraction (LLM-based, required)
+# Heuristic fact extraction (no API — always works)
+# ---------------------------------------------------------------------------
+
+# (regex, template) pairs — {} is replaced with the captured group
+_HEURISTIC_PATTERNS = [
+    (r"\bmy name is\s+([A-Za-z][A-Za-z'\s.-]{1,30}?)(?:[.,!?]|$)", "User's name is {}"),
+    (r"\bi(?:'m| am)\s+(\d{1,2})\s+years?\s+old", "User is {} years old"),
+    (r"\bi(?:'m| am)\s+a\s+([A-Za-z][A-Za-z\s]{2,35}?)(?:[.,]|$)", "User is a {}"),
+    (r"\bi work (?:as|at)\s+([A-Za-z][A-Za-z\s,&.'-]{2,40}?)(?:[.,]|$)", "User works as/at {}"),
+    (r"\bi(?:'m| am) from\s+([A-Za-z][A-Za-z\s,'-]{2,35}?)(?:[.,]|$)", "User is from {}"),
+    (r"\bi live in\s+([A-Za-z][A-Za-z\s,'-]{2,35}?)(?:[.,]|$)", "User lives in {}"),
+    (r"\bi(?:'m| am) studying\s+([A-Za-z][A-Za-z\s,'-]{2,35}?)(?:[.,]|$)", "User is studying {}"),
+    (r"\bi (?:like|love|enjoy|prefer)\s+([A-Za-z][A-Za-z\s,'-]{2,40}?)(?:[.,]|$)", "User likes {}"),
+    (r"\bmy (?:favorite|favourite)\s+\w+\s+is\s+([A-Za-z][A-Za-z\s,'-]{1,35}?)(?:[.,]|$)", "User's favourite is {}"),
+    (r"\bi(?:'m| am) interested in\s+([A-Za-z][A-Za-z\s,'-]{2,35}?)(?:[.,]|$)", "User is interested in {}"),
+    (r"\bi(?:'m| am) learning\s+([A-Za-z][A-Za-z\s,'-]{2,35}?)(?:[.,]|$)", "User is learning {}"),
+    (r"\bmy goal is\s+(?:to\s+)?([A-Za-z][A-Za-z\s,'-]{2,50}?)(?:[.,]|$)", "User's goal is to {}"),
+]
+
+
+def _extract_facts_heuristic(user_message: str) -> List[str]:
+    """Extract facts from the user message using regex patterns — no API needed."""
+    facts = []
+    text = user_message.strip()
+    for pattern, template in _HEURISTIC_PATTERNS:
+        m = re.search(pattern, text, re.IGNORECASE)
+        if m:
+            value = m.group(1).strip().rstrip(".,!?").strip()
+            if value:
+                facts.append(template.format(value))
+    return facts[:5]
+
+
+# ---------------------------------------------------------------------------
+# Fact extraction (LLM-based with heuristic fallback)
 # ---------------------------------------------------------------------------
 
 def extract_facts(user_message: str, assistant_reply: str) -> List[str]:
-    """Use Gemini to extract 1–5 facts about the user from this exchange."""
-    prompt = (
-        "You are a memory extraction agent.\n"
-        "Read the conversation below and extract 1 to 5 important facts about the USER.\n"
-        "Facts must be:\n"
-        "- Specific and short (one sentence)\n"
-        "- About the user's preferences, background, goals, or stated information\n"
-        "- Written in third-person (e.g. 'User likes Python')\n\n"
-        "Return ONLY a valid JSON array of strings. No markdown, no extra text.\n"
-        "If there are no extractable facts, return: []\n\n"
-        f"User: {user_message}\n"
-        f"Assistant: {assistant_reply}\n\n"
-        "JSON array:"
-    )
+    """
+    Extract 1–5 facts about the user from this exchange.
 
-    model = _get_model_name()
-    url = f"{API_ENDPOINT}/{model}:generateContent?key={API_KEY}"
+    Strategy:
+    1. Always run heuristic extraction on the user message (free, instant).
+    2. Attempt LLM extraction via Gemini for richer facts.
+    3. Merge both sets, de-duplicate, return up to 5 facts.
+    4. If LLM fails (quota / network), heuristic facts are still saved.
+    """
+    heuristic_facts = _extract_facts_heuristic(user_message)
 
-    payload = {
-        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-        "generationConfig": {
-            "temperature": 0.1,
-            "maxOutputTokens": 256,
-        },
-    }
+    llm_facts: List[str] = []
+    if API_KEY:
+        prompt = (
+            "You are a memory extraction agent.\n"
+            "Read the conversation below and extract 1 to 5 important facts about the USER.\n"
+            "Facts must be:\n"
+            "- Specific and short (one sentence)\n"
+            "- About the user's preferences, background, goals, or stated information\n"
+            "- Written in third-person (e.g. 'User likes Python')\n\n"
+            "Return ONLY a valid JSON array of strings. No markdown, no extra text.\n"
+            "If there are no extractable facts, return: []\n\n"
+            f"User: {user_message}\n"
+            f"Assistant: {assistant_reply}\n\n"
+            "JSON array:"
+        )
 
-    try:
-        response = requests.post(url, json=payload, timeout=30)
-        response.raise_for_status()
-        result = response.json()
+        model = _get_model_name()
+        url = f"{API_ENDPOINT}/{model}:generateContent?key={API_KEY}"
+        payload = {
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": {"temperature": 0.1, "maxOutputTokens": 256},
+        }
 
-        if "candidates" in result and len(result["candidates"]) > 0:
-            candidate = result["candidates"][0]
-            if "content" in candidate and "parts" in candidate["content"]:
-                parts = candidate["content"]["parts"]
-                if len(parts) > 0 and "text" in parts[0]:
+        try:
+            response = _post_with_retry(url, payload)
+            response.raise_for_status()
+            result = response.json()
+
+            if "candidates" in result and result["candidates"]:
+                parts = result["candidates"][0].get("content", {}).get("parts", [])
+                if parts and "text" in parts[0]:
                     raw = parts[0]["text"].strip()
                     raw = re.sub(r"^```[a-z]*\n?", "", raw).rstrip("` \n")
                     match = re.search(r"\[.*?\]", raw, re.DOTALL)
                     if match:
-                        facts = json.loads(match.group())
-                        return [str(f).strip() for f in facts if str(f).strip()][:5]
-    except requests.exceptions.HTTPError as e:
-        try:
-            error_detail = e.response.json()
-            logger.warning(f"Fact extraction API error: {error_detail}")
-        except Exception:
-            logger.warning(f"Fact extraction HTTP error: {e.response.status_code}")
-    except Exception as e:
-        logger.warning(f"Fact extraction error: {e}")
+                        parsed = json.loads(match.group())
+                        llm_facts = [str(f).strip() for f in parsed if str(f).strip()][:5]
+        except requests.exceptions.HTTPError as e:
+            try:
+                logger.warning(f"Fact extraction API error: {e.response.json()}")
+            except Exception:
+                logger.warning(f"Fact extraction HTTP error: {e.response.status_code}")
+        except Exception as e:
+            logger.warning(f"Fact extraction error: {e}")
 
-    return []
+    # Merge: LLM facts first (richer), then heuristic facts not already covered
+    seen = {f.lower() for f in llm_facts}
+    merged = list(llm_facts)
+    for f in heuristic_facts:
+        if f.lower() not in seen:
+            merged.append(f)
+            seen.add(f.lower())
+
+    if merged:
+        logger.info(f"Extracted {len(merged)} fact(s) (llm={len(llm_facts)}, heuristic={len(heuristic_facts)})")
+    return merged[:5]
 
 
 # ---------------------------------------------------------------------------

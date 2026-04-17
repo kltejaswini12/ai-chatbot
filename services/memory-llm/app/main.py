@@ -168,8 +168,8 @@ def chat(req: ChatRequest):
         # 3. Call Gemini: system prompt + history + memory context
         reply = call_gemini(req.message, history, relevant_facts)
 
-        if not reply or reply.startswith("[Gemini error"):
-            raise HTTPException(status_code=503, detail="Failed to get response from AI service")
+        if not reply or reply.startswith("⚠️"):
+            raise HTTPException(status_code=503, detail=reply or "Failed to get response from AI service")
 
         # 4. Persist both turns
         store_message(req.userId, "user", req.message)
